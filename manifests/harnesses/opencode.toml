@@ -1,0 +1,11 @@
+id = "opencode"
+name = "OpenCode"
+description = "开源终端与 Web AI 编程代理，支持本地服务或 PTY 交互模式"
+mode = "service"
+binary = "opencode"
+default_port = 18820
+install_cmd = "curl -fsSL https://opencode.ai/install | bash"
+guix_packages = ["git", "ripgrep"]
+start_cmd = ["opencode", "web", "--hostname", "127.0.0.1", "--port", "{port}"]
+health_path = "/"
+proxy_prefix = "/h/opencode"

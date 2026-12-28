@@ -1,0 +1,11 @@
+id = "codex"
+name = "OpenAI Codex CLI"
+description = "OpenAI Codex 终端编程代理，通过内置 WebSocket PTY 终端交互运行"
+mode = "pty"
+binary = "codex"
+default_port = 0
+install_cmd = "npm install -g @openai/codex"
+guix_packages = ["node", "git"]
+start_cmd = ["codex"]
+health_path = ""
+proxy_prefix = ""

@@ -1,0 +1,58 @@
+# Aimen — Modular AI Harness, Env & Service Gateway
+schema_version = 1
+# 预设形态 (profile): "lite" | "ops" | "workstation" | "custom"
+profile = "workstation"
+
+[server]
+platform = "auto"
+listen_addr = "0.0.0.0:18780"
+unix_socket = ""
+gateway_prefix = ""
+data_dir = "/var/lib/aimen"
+manifests_dir = "./manifests"
+
+[modules.harness]
+enabled = true
+prefer_env_provider = false
+
+[modules.herdr]
+enabled = true
+herdr_bin = "herdr"
+hc_bin = "hc"
+hc_socket = "/tmp/herdr-core.sock"
+extra_path = "/usr/local/bin:$HOME/.local/bin:$HOME/.cargo/bin"
+install_cmd = "curl -fsSL https://herdr.dev/install.sh | sh"
+auto_start_hc = false
+
+[modules.env]
+enabled = true
+provider = "guix"
+profiles_dir = "/var/lib/aimen/env-profiles"
+# 强烈建议填数据盘路径（如 fnOS "/vol1/1000/aimen-store"），一键安装时会自动 bind mount 到 /gnu 或 /nix，防止撑爆系统盘
+store_mount_dir = ""
+guix_bin = "guix"
+guix_substitute_urls = "https://ci.guix.gnu.org https://bordeaux.guix.gnu.org"
+nix_bin = "nix"
+nix_substituters = "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
+prefer_binary_only = true
+
+[modules.dokploy]
+enabled = true
+base_url = "http://127.0.0.1:3000"
+api_key = ""
+
+[[modules.dokploy.shortcuts]]
+id = "dokploy-console"
+name = "Dokploy 控制台"
+target_url = "http://127.0.0.1:3000"
+open_mode = "iframe"
+
+[modules.desktop]
+enabled = true
+default_desktop = "xfce4"
+use_env_provider = true
+vnc_host = "127.0.0.1"
+vnc_port = 5901
+display = ":1"
+geometry = "1600x900"
+expose_raw_vnc = false

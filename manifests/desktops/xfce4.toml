@@ -1,0 +1,25 @@
+id = "xfce4"
+name = "XFCE4 (推荐·易操作)"
+description = "经典完整桌面环境，基于 Xtigervnc，剪贴板/输入法/浏览器兼容性最佳"
+backend = "x11-tigervnc"
+guix_packages = [
+  "xfce",
+  "tigervnc-server",
+  "dbus",
+  "font-google-noto",
+  "font-wqy-zenhei",
+  "xterm",
+  "xdg-utils"
+]
+nix_packages = [
+  "xfce.xfce4-session",
+  "xfce.xfwm4",
+  "xfce.xfce4-panel",
+  "xfce.xfdesktop",
+  "xfce.xfce4-terminal",
+  "tigervnc",
+  "dbus",
+  "noto-fonts-cjk-sans",
+  "xdg-utils"
+]
+session_cmd = "dbus-launch --exit-with-session startxfce4"

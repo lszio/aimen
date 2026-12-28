@@ -1,0 +1,14 @@
+services:
+  aimen:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    container_name: aimen
+    restart: unless-stopped
+    ports:
+      - "18780:18780"
+    volumes:
+      - aimen-data:/var/lib/aimen
+
+volumes:
+  aimen-data:

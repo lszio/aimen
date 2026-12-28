@@ -1,0 +1,11 @@
+id = "nodecode"
+name = "Nodecode"
+description = "轻量级节点化 / 交互式 AI Coding Harness，通过内置 WebSocket PTY 终端运行"
+mode = "pty"
+binary = "nodecode"
+default_port = 0
+install_cmd = "npm install -g nodecode"
+guix_packages = ["node", "git"]
+start_cmd = ["nodecode"]
+health_path = ""
+proxy_prefix = ""

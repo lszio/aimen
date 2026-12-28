@@ -1,0 +1,21 @@
+id = "openbox"
+name = "Openbox (极轻省内存)"
+description = "超轻量级 X11 窗口管理器，低内存 NAS 首选，基于 Xtigervnc"
+backend = "x11-tigervnc"
+guix_packages = [
+  "openbox",
+  "tint2",
+  "tigervnc-server",
+  "dbus",
+  "font-wqy-zenhei",
+  "xterm"
+]
+nix_packages = [
+  "openbox",
+  "tint2",
+  "tigervnc",
+  "dbus",
+  "noto-fonts-cjk-sans",
+  "xterm"
+]
+session_cmd = "dbus-launch --exit-with-session openbox-session"

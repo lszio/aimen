@@ -1,0 +1,19 @@
+id = "labwc"
+name = "labwc (Wayland 堆叠)"
+description = "轻量级 Wayland 堆叠窗口合成器，搭配 headless + wayvnc 转发"
+backend = "wayland-wayvnc"
+guix_packages = [
+  "labwc",
+  "wayvnc",
+  "foot",
+  "dbus",
+  "font-wqy-zenhei"
+]
+nix_packages = [
+  "labwc",
+  "wayvnc",
+  "foot",
+  "dbus",
+  "noto-fonts-cjk-sans"
+]
+session_cmd = "WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 labwc"

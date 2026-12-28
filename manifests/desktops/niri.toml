@@ -1,0 +1,19 @@
+id = "niri"
+name = "niri (Wayland 滚动平铺)"
+description = "滚动平铺 Wayland 合成器，搭配 wayvnc 转发，贴合键盘流操作习惯"
+backend = "wayland-wayvnc"
+guix_packages = [
+  "niri",
+  "wayvnc",
+  "foot",
+  "dbus",
+  "font-wqy-zenhei"
+]
+nix_packages = [
+  "niri",
+  "wayvnc",
+  "foot",
+  "dbus",
+  "noto-fonts-cjk-sans"
+]
+session_cmd = "WLR_BACKENDS=headless niri"

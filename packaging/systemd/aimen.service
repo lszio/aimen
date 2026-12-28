@@ -1,0 +1,15 @@
+[Unit]
+Description=Aimen — Modular AI Harness, Env & Service Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/aimen --config /etc/aimen/config.toml
+WorkingDirectory=/var/lib/aimen
+Restart=on-failure
+RestartSec=3
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=multi-user.target

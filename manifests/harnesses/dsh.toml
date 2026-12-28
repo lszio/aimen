@@ -1,0 +1,11 @@
+id = "dsh"
+name = "DeepSeek Harness (dsh)"
+description = "DeepSeek Harness 本地 Web/CLI 代理与插件运行环境"
+mode = "service"
+binary = "dsh"
+default_port = 18810
+install_cmd = "curl -fsSL https://raw.githubusercontent.com/deepseek-ai/dsh/main/install.sh | sh"
+guix_packages = ["node", "git"]
+start_cmd = ["dsh", "serve", "--host", "127.0.0.1", "--port", "{port}"]
+health_path = "/"
+proxy_prefix = "/h/dsh"
