@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aimen — Modular AI Harness, Env & Service Gateway</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #0b1220; --border: #334155;
+      --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+      --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .brand span.sub { font-weight: 400; font-size: 12px; color: var(--muted); }
+    nav {
+      display: flex; gap: 6px; padding: 10px 20px; background: var(--panel-2);
+      border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    nav button {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500;
+    }
+    nav button.active { background: var(--panel); color: var(--accent); border-color: var(--border); }
+    main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .card h3 { margin: 0 0 8px 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.ok { background: rgba(34,197,94,.15); color: var(--ok); }
+    .badge.warn { background: rgba(245,158,11,.15); color: var(--warn); }
+    .badge.off { background: rgba(148,163,184,.15); color: var(--muted); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button.btn, a.btn {
+      background: #2563eb; color: #fff; border: none; padding: 7px 12px; border-radius: 6px;
+      cursor: pointer; font-size: 13px; text-decoration: none; display: inline-block;
+    }
+    button.btn.sec, a.btn.sec { background: #334155; }
+    button.btn.danger { background: #dc2626; }
+    input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 10px; border-radius: 6px; font-size: 13px;
+    }
+    pre.logbox {
+      background: #020617; color: #cbd5e1; padding: 12px; border-radius: 8px;
+      border: 1px solid var(--border); height: 200px; overflow: auto; font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+    }
+    .pty-box {
+      background: #020617; color: #38bdf8; padding: 12px; border-radius: 8px;
+      border: 1px solid var(--border); height: 280px; overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+    }
+    .vnc-frame {
+      width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px;
+      background: #020617; margin-top: 12px; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 10px; padding: 16px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Aimen <span class="sub" id="platform-label">多平台统一网关与模块控制面</span></div>
+    <div class="row" style="margin:0;">
+      <label class="muted">系统形态：</label>
+      <select id="profile-select" onchange="applyProfile()">
+        <option value="lite">Lite (Harness + Herdr)</option>
+        <option value="ops">Ops (Harness + Herdr + Dokploy)</option>
+        <option value="workstation">Workstation (全功能 + 环境底座 + VNC桌面)</option>
+        <option value="custom">Custom (自定义模块)</option>
+      </select>
+      <a class="btn sec" target="_blank" href="./api/core/diagnostics">诊断包</a>
+      <button class="btn sec" onclick="refreshAll()">刷新状态</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="active" onclick="switchTab('overview', this)">总览与模块</button>
+    <button onclick="switchTab('harnesses', this)">AI Harness</button>
+    <button onclick="switchTab('herdr', this)">Herdr Studio</button>
+    <button onclick="switchTab('env', this)">环境底座 (Guix / Nix)</button>
+    <button onclick="switchTab('dokploy', this)">Dokploy & 桌面快捷方式</button>
+    <button onclick="switchTab('desktop', this)">VNC 桌面系统</button>
+  </nav>
+
+  <main>
+    <!-- 1. Overview -->
+    <section id="tab-overview" class="tab active">
+      <div id="module-cards" class="grid"></div>
+      <div class="card" style="margin-top:16px;">
+        <h3>后台任务与持久化日志 <button class="btn sec" onclick="loadProcesses()">刷新日志</button></h3>
+        <div id="proc-list" class="row"></div>
+        <pre id="proc-logs" class="logbox">点击上方进程查看实时输出...</pre>
+      </div>
+    </section>
+
+    <!-- 2. Harnesses -->
+    <section id="tab-harnesses" class="tab">
+      <div class="row" style="margin-bottom:12px;">
+        <button class="btn sec" onclick="reloadManifests()">热重载清单 (manifests/)</button>
+        <button class="btn" onclick="openPty('/api/harness/shell/terminal', 'Host Shell')">打开宿主机 Shell 终端</button>
+      </div>
+      <div id="harness-cards" class="grid"></div>
+      <div class="card" style="margin-top:16px;">
+        <h3>内置 WebSocket PTY 终端 <span id="pty-title" class="muted">未连接</span></h3>
+        <div id="pty-output" class="pty-box"></div>
+        <div class="row">
+          <input id="pty-input" style="flex:1;" placeholder="输入命令后回车发送至 PTY..." onkeydown="if(event.key==='Enter')sendPty()" />
+          <button class="btn" onclick="sendPty()">发送</button>
+          <button class="btn danger" onclick="closePty()">断开</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Herdr Studio -->
+    <section id="tab-herdr" class="tab">
+      <div class="card">
+        <h3>Herdr Studio (herdr / herdr-core) <span id="hd-badge" class="badge off">检测中</span></h3>
+        <div id="hd-info" class="muted">加载中...</div>
+        <div class="row">
+          <input id="hd-socket" style="flex:1;" placeholder="HC_SOCKET (如 /tmp/herdr-core.sock)" />
+          <input id="hd-path" style="flex:2;" placeholder="extra_path (冒号分隔)" />
+        </div>
+        <div class="row">
+          <button class="btn sec" onclick="saveHerdrConfig()">保存配置</button>
+          <button class="btn sec" onclick="installHerdr()">一键官方安装</button>
+          <button class="btn" onclick="startHc()">启动 hc 守护进程</button>
+          <button class="btn danger" onclick="stopHc()">停止 hc</button>
+          <button class="btn" onclick="openHerdrTerminal()">打开 Herdr PTY 终端</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Unified Env Provider (Guix / Nix) -->
+    <section id="tab-env" class="tab">
+      <div id="env-engine-cards" class="grid"></div>
+      <div class="card" style="margin-top:14px;">
+        <h3>一键引导安装与数据盘防爆配置</h3>
+        <div class="row">
+          <label class="muted">当前引擎：</label>
+          <select id="env-provider">
+            <option value="guix">GNU Guix</option>
+            <option value="nix">Nix (Flakes + Determinate Installer)</option>
+          </select>
+          <input id="env-store-dir" style="flex:1;" placeholder="数据盘挂载目录（推荐，如 /vol1/1000/aimen-store，自动 bind mount 到 /gnu 或 /nix）" />
+          <label class="muted"><input type="checkbox" id="env-bin-only" checked /> 仅二进制缓存（防 NAS 本地编译）</label>
+        </div>
+        <div class="row">
+          <button class="btn sec" onclick="saveEnvConfig()">保存引擎配置</button>
+          <button class="btn" onclick="bootstrapEnv(true)">一键初始化安装</button>
+          <button class="btn danger" onclick="runEnvGc()">一键垃圾回收 (GC)</button>
+        </div>
+        <pre id="env-boot-cmd" class="logbox" style="height:110px;margin-top:10px;">安装命令预览将显示在此处...</pre>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3>声明式隔离 Profile 管理</h3>
+        <div class="row">
+          <input id="env-profile-name" placeholder="Profile 名 (如 dev-tools)" />
+          <input id="env-profile-pkgs" style="flex:1;" placeholder="空格分隔包名 (如 git ripgrep tmux)" />
+          <button class="btn" onclick="applyEnvProfile()">安装/更新 Profile</button>
+          <button class="btn sec" onclick="rollbackEnvProfile()">回滚上一代</button>
+        </div>
+        <p id="env-profiles-list" class="muted" style="margin-top:8px;"></p>
+      </div>
+    </section>
+
+    <!-- 5. Dokploy & Shortcuts -->
+    <section id="tab-dokploy" class="tab">
+      <div class="card">
+        <h3>Dokploy 连接配置</h3>
+        <div class="row">
+          <input id="dk-url" style="flex:1;" placeholder="http://127.0.0.1:3000" />
+          <input id="dk-key" type="password" style="flex:1;" placeholder="x-api-key" />
+          <button class="btn" onclick="saveDokployConfig()">保存并测试</button>
+          <button class="btn sec" onclick="discoverDokploy()">自动发现服务</button>
+        </div>
+        <p id="dk-status" class="muted" style="margin-top:8px;"></p>
+        <div id="dk-discovered" class="row"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3>新增跨平台桌面快捷方式（同源反代 + 自动抓取 PNG 图标）</h3>
+        <div class="row">
+          <input id="sc-id" placeholder="唯一 ID (如 grafana)" />
+          <input id="sc-name" placeholder="桌面显示名称 (如 Grafana)" />
+          <input id="sc-target" style="flex:1;" placeholder="目标地址 (如 http://127.0.0.1:3001)" />
+          <select id="sc-mode">
+            <option value="iframe">fnOS 内嵌窗口 (iframe)</option>
+            <option value="url">新标签页 (url)</option>
+          </select>
+          <button class="btn" onclick="addShortcut()">添加快捷方式</button>
+        </div>
+      </div>
+
+      <div id="shortcut-cards" class="grid" style="margin-top:14px;"></div>
+    </section>
+
+    <!-- 6. Desktop VNC -->
+    <section id="tab-desktop" class="tab">
+      <div class="card">
+        <h3>可选桌面系统（由当前环境底座驱动 + 内置 VNC 转发）</h3>
+        <div class="row">
+          <select id="de-select"></select>
+          <input id="de-geo" value="1600x900" style="width:120px;" />
+          <label class="muted"><input type="checkbox" id="de-env" checked /> 复用环境底座 Profile</label>
+          <button class="btn sec" onclick="prepareDesktop()">准备桌面 Profile</button>
+          <button class="btn" onclick="startDesktop()">启动桌面</button>
+          <button class="btn danger" onclick="stopDesktop()">停止桌面</button>
+        </div>
+        <p id="de-status" class="muted" style="margin-top:8px;"></p>
+        <div class="vnc-frame">
+          <div class="muted">内置 Rust VNC-over-WebSocket 隧道：<code id="vnc-ws-url"></code></div>
+          <div class="row">
+            <button class="btn" onclick="openNoVncWindow()">使用 noVNC 打开桌面</button>
+          </div>
+          <div class="muted">提示：若已将 noVNC 放进 <code>web/vendor/novnc/</code> 会自动优先加载离线版；否则自动打开公开页面并连接你的同源 <code>/desktop/ws</code>。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const BASE = window.location.pathname.replace(/\/$/, "");
+    const api = (p) => `${BASE}${p}`;
+    let currentConfig = null;
+    let hasLocalNovnc = false;
+    let ptyWs = null;
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    async function refreshAll() {
+      const [st, cfg] = await Promise.all([
+        fetch(api('/api/core/status')).then(r => r.json()),
+        fetch(api('/api/core/config')).then(r => r.json()),
+      ]);
+      currentConfig = cfg;
+      hasLocalNovnc = !!st.has_local_novnc;
+      if (st.platform && st.platform.display_name) {
+        document.getElementById('platform-label').textContent = `${st.platform.display_name} · 统一网关与模块控制面`;
+      }
+      document.getElementById('profile-select').value = cfg.profile;
+
+      document.getElementById('module-cards').innerHTML = st.modules.map(m => `
+        <div class="card">
+          <h3>${m.display_name}
+            <span class="badge ${m.enabled ? (m.available ? 'ok' : 'warn') : 'off'}">
+              ${m.enabled ? (m.available ? '已就绪' : '需配置') : '已禁用'}
+            </span>
+          </h3>
+          <div class="muted">${m.detail}</div>
+        </div>
+      `).join('');
+
+      loadProcesses();
+      loadHarnesses();
+      loadHerdr();
+      loadEnv();
+      loadDokploy();
+      loadDesktop();
+    }
+
+    async function applyProfile() {
+      if (!currentConfig) return;
+      currentConfig.profile = document.getElementById('profile-select').value;
+      await fetch(api('/api/core/config'), {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(currentConfig)
+      });
+      refreshAll();
+    }
+
+    async function loadProcesses() {
+      const procs = await fetch(api('/api/core/processes')).then(r => r.json());
+      document.getElementById('proc-list').innerHTML = procs.length ? procs.map(p => `
+        <button class="btn sec" onclick="viewLogs('${p.id}')">
+          ${p.id} (${p.running ? '运行中 PID:' + p.pid : '已停止'})
+        </button>
+      `).join('') : '<span class="muted">暂无托管进程</span>';
+    }
+
+    async function viewLogs(id) {
+      const data = await fetch(api('/api/core/logs/' + encodeURIComponent(id))).then(r => r.json());
+      document.getElementById('proc-logs').textContent = (data.lines || []).join('\n') || '(暂无日志)';
+    }
+
+    async function loadHerdr() {
+      const h = await fetch(api('/api/herdr/status')).then(r => r.json());
+      document.getElementById('hd-socket').value = h.hc_socket || '';
+      document.getElementById('hd-path').value = h.extra_path || '';
+      const badge = document.getElementById('hd-badge');
+      badge.className = 'badge ' + (h.socket_exists ? 'ok' : (h.herdr_found || h.hc_found ? 'warn' : 'off'));
+      badge.textContent = h.socket_exists ? 'Socket 已连接' : (h.herdr_found ? '已安装' : '未安装');
+      document.getElementById('hd-info').textContent =
+        `herdr: ${h.herdr_found ? '✅' : '❌'} · hc: ${h.hc_found ? '✅' : '❌'} · HC_SOCKET: ${h.socket_exists ? '✅ 存在' : '⚪ 未创建'} · hc 进程: ${h.hc_running ? '运行中 PID ' + h.hc_pid : '未运行'}`;
+    }
+    async function saveHerdrConfig() {
+      await fetch(api('/api/herdr/config'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          hc_socket: document.getElementById('hd-socket').value.trim(),
+          extra_path: document.getElementById('hd-path').value.trim()
+        })
+      });
+      loadHerdr();
+    }
+    async function installHerdr() { await fetch(api('/api/herdr/install'), { method: 'POST' }); alert('已启动 Herdr 安装任务'); }
+    async function startHc() { await fetch(api('/api/herdr/hc/start'), { method: 'POST' }); setTimeout(loadHerdr, 500); }
+    async function stopHc() { await fetch(api('/api/herdr/hc/stop'), { method: 'POST' }); setTimeout(loadHerdr, 400); }
+    function openHerdrTerminal() {
+      const btn = document.querySelectorAll('nav button')[1];
+      switchTab('harnesses', btn);
+      openPty('/api/herdr/terminal', 'Herdr Studio (HC_SOCKET attached)');
+    }
+
+    async function loadEnv() {
+      const e = await fetch(api('/api/env/status')).then(r => r.json());
+      document.getElementById('env-provider').value = e.provider;
+      document.getElementById('env-store-dir').value = e.store_mount_dir || '';
+      document.getElementById('env-bin-only').checked = !!e.prefer_binary_only;
+      document.getElementById('env-boot-cmd').textContent = e.bootstrap_command_preview || '';
+      document.getElementById('env-profiles-list').textContent =
+        `已有隔离 Profiles (${e.profiles_dir}): ` + ((e.profiles || []).join(', ') || '无');
+
+      const engines = [e.engines.guix, e.engines.nix];
+      document.getElementById('env-engine-cards').innerHTML = engines.map(eng => `
+        <div class="card">
+          <h3>${eng.display_name}
+            <span class="badge ${eng.binary_found && eng.daemon_running ? 'ok' : (eng.binary_found ? 'warn' : 'off')}">
+              ${eng.provider === e.provider ? '当前激活 · ' : ''}${eng.binary_found && eng.daemon_running ? '已就绪' : '未就绪'}
+            </span>
+          </h3>
+          <div class="muted">${eng.detail}</div>
+          <div class="muted" style="margin-top:4px;">Store: <code>${eng.store_root}</code> (${eng.store_exists ? '已存在' : '未创建'})</div>
+        </div>
+      `).join('');
+    }
+    async function saveEnvConfig() {
+      await fetch(api('/api/env/config'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          provider: document.getElementById('env-provider').value,
+          store_mount_dir: document.getElementById('env-store-dir').value.trim(),
+          prefer_binary_only: document.getElementById('env-bin-only').checked
+        })
+      });
+      refreshAll();
+    }
+    async function bootstrapEnv(execute) {
+      await saveEnvConfig();
+      const res = await fetch(api('/api/env/bootstrap'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          provider: document.getElementById('env-provider').value,
+          store_mount_dir: document.getElementById('env-store-dir').value.trim(),
+          execute
+        })
+      }).then(r => r.json());
+      if (res.executed) {
+        alert('已开始后台初始化，请在「总览与模块」查看实时日志');
+      } else {
+        document.getElementById('env-boot-cmd').textContent = res.sudo_command || res.command;
+        alert(res.note || '当前非 root，已生成 sudo 初始化命令');
+      }
+    }
+    async function applyEnvProfile() {
+      const profile = document.getElementById('env-profile-name').value.trim();
+      const packages = document.getElementById('env-profile-pkgs').value.trim().split(/\s+/).filter(Boolean);
+      await fetch(api('/api/env/profile/apply'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ profile, packages })
+      });
+      alert('已提交 Profile 安装任务');
+    }
+    async function rollbackEnvProfile() {
+      const profile = document.getElementById('env-profile-name').value.trim();
+      await fetch(api('/api/env/profile/rollback'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ profile })
+      });
+      alert('已提交回滚任务');
+    }
+    async function runEnvGc() { await fetch(api('/api/env/gc'), { method: 'POST' }); alert('已开始执行 GC'); }
+
+    async function loadHarnesses() {
+      const data = await fetch(api('/api/harness')).then(r => r.json());
+      document.getElementById('harness-cards').innerHTML = data.harnesses.map(h => `
+        <div class="card">
+          <h3>${h.name}
+            <span class="badge ${h.running ? 'ok' : (h.installed ? 'warn' : 'off')}">
+              ${h.running ? '运行中' : (h.installed ? '已安装' : '未安装')}
+            </span>
+          </h3>
+          <div class="muted">${h.description}</div>
+          <div class="muted" style="margin-top:4px;">模式: ${h.mode} · 二进制: <code>${h.binary}</code></div>
+          <div class="row">
+            <button class="btn sec" onclick="installHarness('${h.id}', false)">常规安装</button>
+            <button class="btn sec" onclick="installHarness('${h.id}', true)">通过 ${h.env_provider} 安装</button>
+            ${h.mode === 'service' ? `
+              <button class="btn" onclick="startHarness('${h.id}')">启动</button>
+              <button class="btn danger" onclick="stopHarness('${h.id}')">停止</button>
+              <a class="btn sec" target="_blank" href="${api(h.proxy_url)}">打开代理</a>
+            ` : ''}
+            <button class="btn sec" onclick="openPty('/api/harness/${h.id}/terminal', '${h.name}')">终端打开</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    async function reloadManifests() { await fetch(api('/api/core/reload-manifests'), { method: 'POST' }); refreshAll(); }
+    async function installHarness(id, useEnv) {
+      await fetch(api(`/api/harness/${id}/install`), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ use_env_provider: useEnv })
+      });
+      setTimeout(refreshAll, 500);
+    }
+    async function startHarness(id) { await fetch(api(`/api/harness/${id}/start`), { method: 'POST' }); setTimeout(refreshAll, 500); }
+    async function stopHarness(id) { await fetch(api(`/api/harness/${id}/stop`), { method: 'POST' }); setTimeout(refreshAll, 500); }
+
+    function openPty(wsPath, label) {
+      closePty();
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${proto}//${location.host}${api(wsPath)}`;
+      document.getElementById('pty-title').textContent = `已连接: ${label}`;
+      const out = document.getElementById('pty-output');
+      out.textContent = '';
+      ptyWs = new WebSocket(url);
+      ptyWs.onmessage = (e) => { out.textContent += e.data; out.scrollTop = out.scrollHeight; };
+      ptyWs.onclose = () => { document.getElementById('pty-title').textContent = '已断开'; };
+    }
+    function sendPty() {
+      const inp = document.getElementById('pty-input');
+      if (ptyWs && ptyWs.readyState === WebSocket.OPEN) { ptyWs.send(inp.value + '\n'); inp.value = ''; }
+    }
+    function closePty() { if (ptyWs) { ptyWs.close(); ptyWs = null; } }
+
+    async function loadDokploy() {
+      const data = await fetch(api('/api/dokploy/status')).then(r => r.json());
+      document.getElementById('dk-url').value = data.base_url || '';
+      document.getElementById('dk-status').textContent = data.reachable ? '✅ 已连通 Dokploy' : '⚠️ 未连通 Dokploy';
+      document.getElementById('shortcut-cards').innerHTML = (data.shortcuts || []).map(sc => `
+        <div class="card">
+          <h3>${sc.name} <span class="badge ok">${sc.open_mode}</span></h3>
+          <div class="muted">上游: ${sc.target_url}</div>
+          <div class="muted">同源代理: <code>/proxy/dokploy/${sc.id}/</code></div>
+          <div class="row">
+            <a class="btn" target="_blank" href="${api('/proxy/dokploy/' + sc.id + '/')}">立即运行</a>
+            <a class="btn sec" href="${api('/api/dokploy/shortcuts/' + sc.id + '/fpk')}">下载 fnOS .fpk</a>
+            <a class="btn sec" href="${api('/api/dokploy/shortcuts/' + sc.id + '/desktop')}">下载 Linux .desktop</a>
+            <button class="btn danger" onclick="delShortcut('${sc.id}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    async function saveDokployConfig() {
+      await fetch(api('/api/dokploy/config'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ base_url: document.getElementById('dk-url').value, api_key: document.getElementById('dk-key').value })
+      });
+      loadDokploy();
+    }
+    async function discoverDokploy() {
+      const res = await fetch(api('/api/dokploy/discover')).then(r => r.json());
+      const box = document.getElementById('dk-discovered');
+      if (!res.ok || !res.services.length) {
+        box.innerHTML = `<span class="muted">${res.error || '未发现可导入的 Dokploy 服务'}</span>`;
+        return;
+      }
+      box.innerHTML = res.services.map(s => `
+        <button class="btn sec" onclick="quickAddShortcut('${s.id}','${s.name}','${s.suggested_url}')">
+          + ${s.project}/${s.name}
+        </button>
+      `).join('');
+    }
+    async function quickAddShortcut(id, name, target_url) {
+      await fetch(api('/api/dokploy/shortcuts'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ id, name, target_url, open_mode: 'iframe' })
+      });
+      loadDokploy();
+    }
+    async function addShortcut() {
+      await quickAddShortcut(
+        document.getElementById('sc-id').value.trim(),
+        document.getElementById('sc-name').value.trim(),
+        document.getElementById('sc-target').value.trim()
+      );
+    }
+    async function delShortcut(id) { await fetch(api('/api/dokploy/shortcuts/' + encodeURIComponent(id)), { method: 'DELETE' }); loadDokploy(); }
+
+    async function loadDesktop() {
+      const d = await fetch(api('/api/desktop')).then(r => r.json());
+      const sel = document.getElementById('de-select');
+      sel.innerHTML = (d.presets || []).map(p =>
+        `<option value="${p.id}" ${p.id === d.default_desktop ? 'selected' : ''}>${p.name} [${p.profile_ready ? d.env_provider + '就绪' : '待准备'}]</option>`
+      ).join('');
+      document.getElementById('de-geo').value = d.geometry;
+      document.getElementById('de-env').checked = d.use_env_provider;
+      document.getElementById('de-status').textContent = d.running
+        ? `✅ 运行中 (${d.default_desktop}, PID ${d.pid}, VNC ${d.vnc_host}:${d.vnc_port})`
+        : `⚪ 未运行（当前环境引擎：${d.env_provider}）`;
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      document.getElementById('vnc-ws-url').textContent = `${proto}//${location.host}${api(d.vnc_ws_path)}`;
+    }
+    async function prepareDesktop() {
+      await fetch(api('/api/desktop/prepare'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ desktop_id: document.getElementById('de-select').value })
+      });
+      alert('已开始构建桌面 Profile，请在「总览与模块」查看进度');
+    }
+    async function startDesktop() {
+      await fetch(api('/api/desktop/start'), {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          desktop_id: document.getElementById('de-select').value,
+          geometry: document.getElementById('de-geo').value,
+          use_env_provider: document.getElementById('de-env').checked
+        })
+      });
+      setTimeout(loadDesktop, 600);
+    }
+    async function stopDesktop() { await fetch(api('/api/desktop/stop'), { method: 'POST' }); setTimeout(loadDesktop, 400); }
+    function openNoVncWindow() {
+      const path = api('/desktop/ws').replace(/^\//, '');
+      const base = hasLocalNovnc ? api('/assets/vendor/novnc/vnc.html') : 'https://novnc.com/noVNC/vnc.html';
+      const url = `${base}?host=${encodeURIComponent(location.hostname)}&port=${encodeURIComponent(location.port || (location.protocol==='https:'?443:80))}&path=${encodeURIComponent(path)}&autoconnect=1&resize=scale`;
+      window.open(url, '_blank');
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
