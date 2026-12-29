@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -21,6 +24,8 @@ jobs:
   build-linux-x86_64-and-fnos:
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -33,13 +38,17 @@ jobs:
         run: cargo build --release --target x86_64-unknown-linux-musl
       - name: Package generic Linux tarball & fnOS .fpk
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          fi
           [ -n "$VERSION" ] || VERSION="0.1.0"
           mkdir -p dist
           # 1. Universal static Linux tarball
           tar -czf "dist/aimen-${VERSION}-x86_64-linux-musl.tar.gz" \
             -C target/x86_64-unknown-linux-musl/release aimen \
-            -C ../../../.. manifests config.example.toml packaging/systemd
+            -C ../../.. manifests config.example.toml packaging/systemd
           # 2. fnOS .fpk target
           sh packaging/fnos/build_fpk.sh "$VERSION" \
             target/x86_64-unknown-linux-musl/release/aimen \

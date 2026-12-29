@@ -40,13 +40,6 @@ sh packaging/fnos/build_fpk.sh 0.1.0 target/x86_64-unknown-linux-musl/release/ai
 docker compose -f packaging/docker/docker-compose.yml up -d
 ```
 
-## 启用 GitHub Actions 多平台发布
+## GitHub Actions 多平台发布
 
-仓库已在 `packaging/ci/release.yml` 预置多平台 CI/Release 流水线（同时构建通用 Linux `musl` 静态包与 fnOS `.fpk`）。本地执行以下命令即可启用：
-
-```bash
-mkdir -p .github/workflows
-git mv packaging/ci/release.yml .github/workflows/release.yml
-git commit -m "ci: enable multi-platform release workflow"
-git push
-```
+流水线已启用，位于 `.github/workflows/release.yml`：`main` 与 PR 运行 `cargo test` / `cargo clippy` 并打包通用 Linux `musl` 静态包与 fnOS `.fpk`；推送 `v*` 标签时自动发布 GitHub Release。
