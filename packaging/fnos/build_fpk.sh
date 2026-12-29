@@ -3,9 +3,15 @@ set -eu
 
 # Build an fnOS-compliant `.fpk` package for Aimen.
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+CALLER_DIR="$(pwd)"
 VERSION="${1:-0.1.0}"
 BIN_PATH="${2:-$ROOT_DIR/target/release/aimen}"
 OUT_FPK="${3:-$ROOT_DIR/aimen-${VERSION}.fpk}"
+
+# Resolve relative paths against the caller's cwd (OUT_FPK is used after `cd` into the staging dir).
+case "$BIN_PATH" in /*) ;; *) BIN_PATH="$CALLER_DIR/$BIN_PATH" ;; esac
+case "$OUT_FPK" in /*) ;; *) OUT_FPK="$CALLER_DIR/$OUT_FPK" ;; esac
+mkdir -p "$(dirname "$OUT_FPK")"
 
 if [ ! -f "$BIN_PATH" ]; then
   echo "Binary not found at $BIN_PATH. Run 'cargo build --release' first." >&2

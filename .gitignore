@@ -5,3 +5,4 @@ config.toml
 *.fpk
 *.log
 .DS_Store
+/.ci-toolchain
